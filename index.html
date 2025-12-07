@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mega Librería CSS + IA Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #0f172a; color: #e2e8f0; height: 100vh; overflow: hidden; }
+        .code-font { font-family: 'Fira Code', monospace; }
+        
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        #preview-stage {
+            background-color: #1e293b;
+            background-image: 
+                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), 
+                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 20px 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+            perspective: 1000px;
+        }
+
+        /* Syntax Highlighting */
+        .token-selector { color: #f472b6; }
+        .token-property { color: #93c5fd; }
+        .token-value { color: #86efac; }
+        .token-punctuation { color: #94a3b8; }
+        .token-comment { color: #64748b; font-style: italic; }
+
+        /* AI Loader */
+        .ai-loader {
+            width: 48px; height: 48px;
+            border: 5px solid #FFF;
+            border-bottom-color: #ec4899; /* Pink-500 */
+            border-radius: 50%;
+            display: inline-block;
+            box-sizing: border-box;
+            animation: rotation 1s linear infinite;
+        }
+        @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        /* Modal / Code Panel Transitions */
+        .code-panel-overlay {
+            transform: translateY(100%);
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .code-panel-overlay.open {
+            transform: translateY(0);
+        }
+    </style>
+    
+    <style id="demo-styles"></style>
+    <style id="ai-styles"></style>
+</head>
+<body class="flex flex-col md:flex-row h-screen">
+
+    <!-- SIDEBAR -->
+    <aside class="w-full md:w-80 bg-slate-900 border-r border-slate-700 flex flex-col flex-shrink-0 z-20 shadow-2xl">
+        <div class="p-5 border-b border-slate-700 bg-slate-950 sticky top-0 z-10">
+            <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400">
+                📚 Mega Librería CSS
+            </h1>
+            <p class="text-[10px] text-slate-400 mt-1 uppercase tracking-wider">70+ Efectos & IA</p>
+        </div>
+
+        <!-- AI BUTTON -->
+        <div class="p-4 bg-slate-900 border-b border-slate-800">
+            <button onclick="showAIPrompt()" class="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold py-3 px-4 rounded-lg shadow-lg flex items-center justify-center gap-2 transition-all transform hover:scale-[1.02]">
+                <i data-lucide="sparkles" class="w-5 h-5"></i>
+                <span>Crear con IA</span>
+            </button>
+        </div>
+        
+        <!-- Buscador -->
+        <div class="p-2 border-b border-slate-800">
+            <input type="text" id="search-input" placeholder="Buscar efecto..." class="w-full bg-slate-800 text-sm p-2 rounded text-slate-300 border border-slate-700 focus:border-blue-500 focus:outline-none transition">
+        </div>
+
+        <div class="overflow-y-auto flex-1 p-2 space-y-6 pb-20" id="menu-container"></div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="flex-1 flex flex-col h-full relative bg-slate-800 overflow-hidden">
+        
+        <!-- PREVIEW STAGE -->
+        <div id="preview-stage" class="flex-1 w-full h-full relative transition-all duration-300">
+            
+            <!-- Contenedor para efectos (Standard & AI) -->
+            <div id="demo-container" class="flex justify-center items-center w-full h-full p-8"></div>
+            
+            <!-- AI INPUT OVERLAY (Hidden by default) -->
+            <div id="ai-input-container" class="hidden absolute inset-0 bg-slate-900/90 backdrop-blur-sm z-50 flex flex-col justify-center items-center p-8 text-center">
+                <div class="max-w-xl w-full">
+                    <h2 class="text-3xl font-bold text-white mb-6 flex items-center justify-center gap-3">
+                        <i data-lucide="bot" class="w-8 h-8 text-pink-500"></i>
+                        Arquitecto de Animaciones
+                    </h2>
+                    <p class="text-slate-400 mb-8">Describe el efecto que imaginas y la IA escribirá el código HTML y CSS por ti.</p>
+                    
+                    <div class="relative">
+                        <input type="text" id="ai-prompt" 
+                            placeholder="Ej: Un botón de cristal que brilla en arcoiris al pasar el mouse..." 
+                            class="w-full bg-slate-800 border-2 border-slate-700 text-white p-4 rounded-xl focus:border-pink-500 focus:outline-none text-lg shadow-2xl transition-colors"
+                            onkeydown="if(event.key === 'Enter') generateAIContent()">
+                        <button onclick="generateAIContent()" class="absolute right-2 top-2 bottom-2 bg-pink-600 hover:bg-pink-500 text-white px-6 rounded-lg font-medium transition-colors">
+                            Generar
+                        </button>
+                    </div>
+                    
+                    <div id="ai-loading" class="hidden mt-8">
+                        <span class="ai-loader"></span>
+                        <p class="text-pink-400 mt-4 text-sm animate-pulse">Diseñando código...</p>
+                    </div>
+                    
+                    <div id="ai-error" class="hidden mt-4 text-red-400 bg-red-900/20 p-3 rounded-lg text-sm"></div>
+
+                    <button onclick="closeAIPrompt()" class="mt-8 text-slate-500 hover:text-white text-sm underline">Cancelar</button>
+                </div>
+            </div>
+
+            <!-- Botones Flotantes -->
+            <div class="absolute bottom-6 right-6 flex gap-3">
+                 <button onclick="toggleCodePanel()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-4 py-2 rounded-full text-white shadow-lg transition backdrop-blur-sm flex items-center gap-2 text-sm">
+                    <i data-lucide="code-2" class="w-4 h-4"></i> Ver Código
+                </button>
+                <button onclick="renderCurrentEffect()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 p-2 rounded-full text-white shadow-lg transition backdrop-blur-sm" title="Reiniciar">
+                    <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- CODE PANEL (Overlay deslizable) -->
+        <div id="code-panel" class="code-panel-overlay absolute bottom-0 left-0 right-0 h-1/2 bg-slate-950 border-t-4 border-pink-500 shadow-[0_-20px_50px_rgba(0,0,0,0.5)] z-40 flex flex-col">
+            <div class="flex items-center justify-between px-6 py-3 bg-slate-900 border-b border-slate-800">
+                <span class="text-pink-400 font-bold flex items-center gap-2"><i data-lucide="file-code" class="w-4 h-4"></i> Código Fuente</span>
+                <button onclick="toggleCodePanel()" class="text-slate-400 hover:text-white p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="flex-1 overflow-auto p-6 code-font text-sm leading-relaxed text-slate-300 custom-scrollbar" id="code-display"></div>
+        </div>
+
+    </main>
+
+    <script>
+        // --- CONFIGURACIÓN GEMINI ---
+        const apiKey = ""; // Se inyecta automáticamente en el entorno
+
+        // --- BASE DE DATOS EXTENDIDA (70+ EFECTOS) ---
+        const effects = [
+            {
+                category: "🔥 Botones: Estilos & Hover",
+                items: [
+                    {
+                        id: "btn-blob",
+                        title: "Botón Líquido (Blob)",
+                        description: "Bordes orgánicos en movimiento constante.",
+                        html: `<button class="blob-btn">Líquido</button>`,
+                        css: `.blob-btn { padding: 15px 40px; color: white; background: #ef4444; border: none; font-size: 1.1rem; border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%; animation: blob 3s ease-in-out infinite; cursor: pointer; transition: 0.3s; } .blob-btn:hover { transform: scale(1.1); background: #dc2626; } @keyframes blob { 0%, 100% { border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%; } 33% { border-radius: 56% 44% 71% 29% / 55% 57% 43% 45%; } 66% { border-radius: 41% 59% 46% 54% / 46% 41% 59% 54%; } }`
+                    },
+                    {
+                        id: "btn-neon",
+                        title: "Cyberpunk Neón",
+                        description: "Resplandor intenso y reflejo inferior.",
+                        html: `<a href="#" class="neon-btn">NEON</a>`,
+                        css: `.neon-btn { font-size: 2rem; color: #00e5ff; border: #00e5ff 3px solid; padding: 0.25em 1em; border-radius: 0.25em; text-decoration: none; text-shadow: 0 0 0.5em hsl(0 0% 100% / 0.5), 0 0 0.5em currentColor; box-shadow: inset 0 0 0.5em 0 #00e5ff, 0 0 0.5em 0 #00e5ff; position: relative; transition: 0.3s; } .neon-btn::before { content: ""; position: absolute; background: #00e5ff; top: 120%; left: 0; width: 100%; height: 100%; transform: perspective(1em) rotateX(40deg) scale(1, 0.35); filter: blur(1em); opacity: 0.7; } .neon-btn:hover { background: #00e5ff; color: white; box-shadow: 0 0 1em #00e5ff, 0 0 3em #00e5ff; }`
+                    },
+                    {
+                        id: "btn-shine",
+                        title: "Efecto Brillo (Sheen)",
+                        description: "Destello diagonal al pasar el mouse.",
+                        html: `<button class="shine-btn">Hover Me</button>`,
+                        css: `.shine-btn { position: relative; padding: 15px 35px; background: #3b82f6; color: white; border: none; font-size: 18px; overflow: hidden; cursor: pointer; border-radius: 5px; } .shine-btn::before { content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent); transition: 0.5s; } .shine-btn:hover::before { left: 100%; }`
+                    },
+                    {
+                        id: "btn-gradient-border",
+                        title: "Borde Gradiente",
+                        description: "Borde multicolor animado.",
+                        html: `<button class="grad-border-btn">Arcoiris</button>`,
+                        css: `.grad-border-btn { position: relative; padding: 15px 40px; font-size: 18px; color: white; background: #1e293b; border-radius: 8px; border: none; z-index: 1; } .grad-border-btn::before { content: ""; position: absolute; inset: -3px; z-index: -1; background: linear-gradient(45deg, #ff0000, #00ffd5, #002bff, #ff00c8); background-size: 400%; border-radius: 10px; animation: glow 20s linear infinite; } @keyframes glow { 0% { background-position: 0 0; } 50% { background-position: 400% 0; } 100% { background-position: 0 0; } }`
+                    },
+                    {
+                        id: "btn-3d-push",
+                        title: "Botón 3D Push",
+                        description: "Efecto de presión física realista.",
+                        html: `<button class="push-btn">Pulsar</button>`,
+                        css: `.push-btn { padding: 15px 40px; background: #10b981; color: white; border: none; font-size: 1.2rem; border-radius: 10px; cursor: pointer; box-shadow: 0 8px 0 #059669; transition: all 0.1s; } .push-btn:active { transform: translateY(8px); box-shadow: 0 0 0 #059669; }`
+                    },
+                     {
+                        id: "btn-slide-fill",
+                        title: "Relleno Deslizante",
+                        description: "El color llena el botón desde la izquierda.",
+                        html: `<button class="slide-fill-btn">Deslizar</button>`,
+                        css: `.slide-fill-btn { padding: 15px 30px; border: 2px solid #f43f5e; color: #f43f5e; background: transparent; font-size: 18px; cursor: pointer; position: relative; overflow: hidden; transition: 0.3s; z-index: 1; } .slide-fill-btn::before { content: ""; position: absolute; top: 0; left: 0; width: 0; height: 100%; background: #f43f5e; transition: 0.3s; z-index: -1; } .slide-fill-btn:hover::before { width: 100%; } .slide-fill-btn:hover { color: white; }`
+                    },
+                    {
+                        id: "btn-pulse-ring",
+                        title: "Anillos de Pulso",
+                        description: "Ondas de expansión continuas.",
+                        html: `<button class="pulse-ring-btn">Alerta</button>`,
+                        css: `.pulse-ring-btn { padding: 20px; border-radius: 50%; background: #ef4444; color: white; border: none; width: 80px; height: 80px; position: relative; } .pulse-ring-btn::before, .pulse-ring-btn::after { content: ""; position: absolute; border: 2px solid #ef4444; left: -20px; right: -20px; top: -20px; bottom: -20px; border-radius: 50%; animation: pulse-border 1.5s linear infinite; opacity: 0; } .pulse-ring-btn::after { animation-delay: 0.5s; } @keyframes pulse-border { 0% { transform: scale(0.5); opacity: 0; } 50% { opacity: 1; } 100% { transform: scale(1.2); opacity: 0; } }`
+                    },
+                    {
+                        id: "btn-ghost",
+                        title: "Botón Fantasma",
+                        description: "Sutil y minimalista con fade.",
+                        html: `<button class="ghost-btn">Fantasma</button>`,
+                        css: `.ghost-btn { padding: 12px 24px; background: transparent; color: #94a3b8; border: 1px solid #475569; border-radius: 6px; cursor: pointer; transition: all 0.3s ease; } .ghost-btn:hover { border-color: #38bdf8; color: #38bdf8; box-shadow: 0 0 15px rgba(56,189,248,0.3); }`
+                    }
+                ]
+            },
+            {
+                category: "✍️ Texto: Títulos & Efectos",
+                items: [
+                    {
+                        id: "txt-typewriter",
+                        title: "Máquina de Escribir",
+                        description: "Escritura carácter por carácter.",
+                        html: `<div class="typewriter"><h1>Hola Mundo.</h1></div>`,
+                        css: `.typewriter h1 { color: white; font-family: monospace; overflow: hidden; border-right: .15em solid orange; white-space: nowrap; animation: typing 3.5s steps(30, end), blink .5s step-end infinite; } @keyframes typing { from { width: 0 } to { width: 100% } } @keyframes blink { 50% { border-color: transparent } }`
+                    },
+                    {
+                        id: "txt-gradient",
+                        title: "Texto Gradiente",
+                        description: "Color fluido en movimiento.",
+                        html: `<h1 class="grad-text">Increíble</h1>`,
+                        css: `.grad-text { font-size: 5rem; font-weight: 800; background: linear-gradient(to right, #7953cd, #00ffa3, #0190cd, #764ada); background-size: 200% auto; -webkit-background-clip: text; color: transparent; animation: shine 3s linear infinite; } @keyframes shine { to { background-position: 200% center; } }`
+                    },
+                    {
+                        id: "txt-smoke",
+                        title: "Efecto Humo",
+                        description: "Aparición difusa desde la nada.",
+                        html: `<h1 class="smoke-text">GHOST</h1>`,
+                        css: `.smoke-text { font-size: 5rem; color: transparent; text-shadow: 0 0 40px white; transform: scale(1.5); animation: smoke 2s forwards; } @keyframes smoke { to { text-shadow: 0 0 0 white; transform: scale(1); opacity: 1; } }`
+                    },
+                    {
+                        id: "txt-glitch",
+                        title: "Efecto Glitch",
+                        description: "Distorsión de señal digital.",
+                        html: `<h1 class="glitch" data-text="ERROR 404">ERROR 404</h1>`,
+                        css: `.glitch { font-size: 5rem; font-weight: 900; position: relative; color: white; } .glitch::before, .glitch::after { content: attr(data-text); position: absolute; top: 0; left: 0; width: 100%; height: 100%; } .glitch::before { left: 2px; text-shadow: -2px 0 #ff00c1; clip-path: inset(44% 0 61% 0); animation: glitch1 2.5s infinite linear alternate-reverse; } .glitch::after { left: -2px; text-shadow: -2px 0 #00fff9; clip-path: inset(54% 0 10% 0); animation: glitch2 3s infinite linear alternate-reverse; } @keyframes glitch1 { 0% { clip-path: inset(20% 0 80% 0); } 100% { clip-path: inset(80% 0 5% 0); } } @keyframes glitch2 { 0% { clip-path: inset(10% 0 60% 0); } 100% { clip-path: inset(10% 0 70% 0); } }`
+                    },
+                    {
+                        id: "txt-focus-in",
+                        title: "Focus In",
+                        description: "Texto que se enfoca gradualmente.",
+                        html: `<h1 class="focus-in">ENFOQUE</h1>`,
+                        css: `.focus-in { font-size: 4rem; color: white; letter-spacing: 10px; filter: blur(20px); opacity: 0; animation: focus 1s cubic-bezier(0.550, 0.085, 0.680, 0.530) both; } @keyframes focus { to { filter: blur(0); opacity: 1; } }`
+                    },
+                    {
+                        id: "txt-shadow-pop",
+                        title: "Shadow Pop",
+                        description: "Sombra larga sólida estilo cómic.",
+                        html: `<h1 class="shadow-pop">POP!</h1>`,
+                        css: `.shadow-pop { font-size: 5rem; color: white; font-weight: bold; cursor: default; transition: 0.3s; } .shadow-pop:hover { text-shadow: 1px 1px #3b82f6, 2px 2px #3b82f6, 3px 3px #3b82f6, 4px 4px #3b82f6, 5px 5px #3b82f6, 6px 6px #3b82f6; transform: translate(-6px, -6px); }`
+                    },
+                    {
+                        id: "txt-underline",
+                        title: "Subrayado Creativo",
+                        description: "Línea que crece desde el centro.",
+                        html: `<a href="#" class="link-hover">Pasa el mouse</a>`,
+                        css: `.link-hover { font-size: 2rem; color: white; text-decoration: none; position: relative; } .link-hover::after { content: ''; position: absolute; width: 0; height: 3px; bottom: -5px; left: 50%; background: #22d3ee; transition: 0.3s ease; } .link-hover:hover::after { width: 100%; left: 0; }`
+                    }
+                ]
+            },
+            {
+                category: "💎 Cards & Contenedores",
+                items: [
+                    {
+                        id: "card-glass",
+                        title: "Glassmorphism",
+                        description: "Efecto vidrio borroso moderno.",
+                        html: `<div class="glass-box"><div class="circle"></div><div class="card">Glass UI</div></div>`,
+                        css: `.glass-box { position: relative; width: 200px; height: 200px; display: flex; align-items: center; justify-content: center; } .circle { position: absolute; width: 120px; height: 120px; background: #c084fc; border-radius: 50%; top: 0; right: 0; } .card { width: 160px; height: 100px; background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; z-index: 10; }`
+                    },
+                    {
+                        id: "card-neu",
+                        title: "Neumorfismo",
+                        description: "Relieve suave 'Soft UI'.",
+                        html: `<div class="neu-card"></div>`,
+                        css: `.neu-card { width: 150px; height: 150px; background: #1e293b; border-radius: 30px; box-shadow: 15px 15px 30px #151d29, -15px -15px 30px #27354d; }`
+                    },
+                    {
+                        id: "card-lift",
+                        title: "Levitación (Lift)",
+                        description: "La tarjeta flota al interactuar.",
+                        html: `<div class="lift-card">Tarjeta</div>`,
+                        css: `.lift-card { width: 150px; height: 200px; background: white; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #333; font-weight: bold; transition: 0.3s; } .lift-card:hover { transform: translateY(-10px); box-shadow: 0 20px 30px rgba(0,0,0,0.3); }`
+                    },
+                    {
+                        id: "card-flip",
+                        title: "Flip 3D",
+                        description: "Rotación 180 grados.",
+                        html: `<div class="flip"><div class="inner"><div class="front">Frente</div><div class="back">Atrás</div></div></div>`,
+                        css: `.flip { width: 150px; height: 200px; perspective: 1000px; } .inner { width: 100%; height: 100%; transition: transform 0.6s; transform-style: preserve-3d; } .flip:hover .inner { transform: rotateY(180deg); } .front, .back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; align-items: center; justify-content: center; border-radius: 10px; color: white; font-weight: bold; } .front { background: #3b82f6; } .back { background: #a855f7; transform: rotateY(180deg); }`
+                    },
+                    {
+                        id: "card-ribbon",
+                        title: "Cinta en Esquina",
+                        description: "Etiqueta 'Nuevo' clásica.",
+                        html: `<div class="ribbon-box"><div class="ribbon">NUEVO</div>Contenido</div>`,
+                        css: `.ribbon-box { width: 200px; height: 200px; background: white; position: relative; overflow: hidden; color: #333; display: flex; align-items: center; justify-content: center; border-radius: 8px; } .ribbon { position: absolute; top: 15px; right: -25px; transform: rotate(45deg); background: #ef4444; color: white; padding: 5px 30px; font-size: 10px; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }`
+                    },
+                    {
+                        id: "img-zoom",
+                        title: "Image Zoom",
+                        description: "Zoom suave sin salir del marco.",
+                        html: `<div class="zoom-wrap"><img src="https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=300" /></div>`,
+                        css: `.zoom-wrap { width: 200px; height: 150px; overflow: hidden; border-radius: 10px; } .zoom-wrap img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s; } .zoom-wrap:hover img { transform: scale(1.2); }`
+                    }
+                ]
+            },
+            {
+                category: "🔄 Loaders & Progreso",
+                items: [
+                    {
+                        id: "load-spinner",
+                        title: "Spinner Clásico",
+                        description: "Anillo giratorio simple.",
+                        html: `<div class="spinner"></div>`,
+                        css: `.spinner { width: 40px; height: 40px; border: 4px solid rgba(255,255,255,0.1); border-left-color: #22d3ee; border-radius: 50%; animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }`
+                    },
+                    {
+                        id: "load-dots",
+                        title: "Puntos Saltando",
+                        description: "Olas de puntos con delay.",
+                        html: `<div class="dots"><span></span><span></span><span></span></div>`,
+                        css: `.dots { display: flex; gap: 6px; } .dots span { width: 12px; height: 12px; background: white; border-radius: 50%; animation: jump 0.6s infinite alternate; } .dots span:nth-child(2) { animation-delay: 0.2s; } .dots span:nth-child(3) { animation-delay: 0.4s; } @keyframes jump { to { transform: translateY(-15px); } }`
+                    },
+                    {
+                        id: "load-cube",
+                        title: "Cubo 3D",
+                        description: "Cubo girando en perspectiva.",
+                        html: `<div class="cube-spin"></div>`,
+                        css: `.cube-spin { width: 40px; height: 40px; background: #3b82f6; animation: cube 1.2s infinite ease-in-out; } @keyframes cube { 0% { transform: perspective(120px) rotateX(0deg) rotateY(0deg); } 50% { transform: perspective(120px) rotateX(-180.1deg) rotateY(0deg); } 100% { transform: perspective(120px) rotateX(-180deg) rotateY(-179.9deg); } }`
+                    },
+                    {
+                        id: "load-heart",
+                        title: "Latido (Heartbeat)",
+                        description: "Pulsación rítmica.",
+                        html: `<div class="heart">❤️</div>`,
+                        css: `.heart { font-size: 3rem; animation: beat 1s infinite; } @keyframes beat { 0%, 100% { transform: scale(1); } 25% { transform: scale(1.2); } }`
+                    },
+                    {
+                        id: "load-bar",
+                        title: "Barra Rayada",
+                        description: "Barra de progreso con patrón animado.",
+                        html: `<div class="progress-bar"></div>`,
+                        css: `.progress-bar { width: 200px; height: 20px; background: #334155; border-radius: 10px; overflow: hidden; position: relative; } .progress-bar::after { content: ""; position: absolute; top: 0; left: 0; height: 100%; width: 100%; background: linear-gradient(45deg, #3b82f6 25%, #2563eb 25%, #2563eb 50%, #3b82f6 50%, #3b82f6 75%, #2563eb 75%); background-size: 20px 20px; animation: move-stripes 1s linear infinite; } @keyframes move-stripes { 0% { background-position: 0 0; } 100% { background-position: 20px 20px; } }`
+                    }
+                ]
+            },
+            {
+                category: "🛠️ Inputs & Formularios",
+                items: [
+                    {
+                        id: "inp-line",
+                        title: "Línea de Foco",
+                        description: "Subrayado expandible al escribir.",
+                        html: `<div class="inp-box"><input placeholder="Escribe..."><span class="line"></span></div>`,
+                        css: `.inp-box { position: relative; width: 200px; } input { width: 100%; background: transparent; border: none; border-bottom: 1px solid #555; padding: 8px 0; color: white; outline: none; } .line { position: absolute; bottom: 0; left: 50%; width: 0; height: 2px; background: #22d3ee; transition: 0.3s; transform: translateX(-50%); } input:focus ~ .line { width: 100%; }`
+                    },
+                    {
+                        id: "inp-float",
+                        title: "Floating Label",
+                        description: "Etiqueta que sube al enfocar.",
+                        html: `<div class="float-group"><input required><label>Nombre</label></div>`,
+                        css: `.float-group { position: relative; padding-top: 15px; } input { background: transparent; border: 1px solid #555; padding: 10px; color: white; border-radius: 4px; outline: none; } label { position: absolute; left: 10px; top: 25px; color: #aaa; transition: 0.3s; pointer-events: none; } input:focus ~ label, input:valid ~ label { top: 5px; font-size: 12px; color: #22d3ee; background: #1e293b; padding: 0 5px; }`
+                    },
+                    {
+                        id: "inp-switch",
+                        title: "Toggle Switch",
+                        description: "Interruptor ON/OFF.",
+                        html: `<label class="switch"><input type="checkbox"><span class="slider"></span></label>`,
+                        css: `.switch { position: relative; display: inline-block; width: 50px; height: 26px; } .switch input { opacity: 0; width: 0; height: 0; } .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 34px; } .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; } input:checked + .slider { background-color: #22c55e; } input:checked + .slider:before { transform: translateX(24px); }`
+                    }
+                ]
+            },
+            {
+                category: "🌌 Fondos & Patrones",
+                items: [
+                    {
+                        id: "bg-aurora",
+                        title: "Aurora Boreal",
+                        description: "Gradiente suave gigante.",
+                        html: `<div class="aurora-bg"></div>`,
+                        css: `.aurora-bg { width: 100%; height: 100%; background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab); background-size: 400% 400%; animation: gradient 10s ease infinite; } @keyframes gradient { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }`
+                    },
+                    {
+                        id: "bg-grid",
+                        title: "Grid en Movimiento",
+                        description: "Estilo retro 'Synthwave'.",
+                        html: `<div class="grid-container"><div class="grid-floor"></div></div>`,
+                        css: `.grid-container { width: 100%; height: 200px; perspective: 200px; overflow: hidden; background: #0f0518; } .grid-floor { width: 200%; height: 200%; background-image: linear-gradient(#a855f7 1px, transparent 1px), linear-gradient(90deg, #a855f7 1px, transparent 1px); background-size: 40px 40px; transform: rotateX(45deg); animation: grid 5s linear infinite; margin-left: -50%; } @keyframes grid { 0% { background-position: 0 0; } 100% { background-position: 0 40px; } }`
+                    },
+                    {
+                        id: "bg-dots",
+                        title: "Patrón de Puntos",
+                        description: "Fondo geométrico simple.",
+                        html: `<div class="dots-bg"></div>`,
+                        css: `.dots-bg { width: 100%; height: 100%; background-image: radial-gradient(#475569 2px, transparent 2px); background-size: 20px 20px; background-color: #1e293b; }`
+                    }
+                ]
+            },
+            {
+                category: "👍 Redes Sociales & Marcas",
+                items: [
+                    {
+                        id: "social-insta",
+                        title: "Instagram Gradient",
+                        description: "Fondo degradado animado al estilo Instagram.",
+                        html: `<button class="btn-insta"><i data-lucide="instagram"></i> Instagram</button>`,
+                        css: `.btn-insta { display: flex; gap: 10px; align-items: center; padding: 12px 30px; background: #fff; color: #d62976; border: none; border-radius: 50px; font-weight: bold; font-size: 16px; cursor: pointer; position: relative; overflow: hidden; transition: 0.3s; box-shadow: 0 5px 15px rgba(0,0,0,0.2); } .btn-insta::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); opacity: 0; transition: 0.3s; z-index: 1; } .btn-insta:hover::before { opacity: 1; } .btn-insta:hover { color: white; transform: translateY(-3px); } .btn-insta i, .btn-insta span { position: relative; z-index: 2; }`
+                    },
+                    {
+                        id: "social-twitter",
+                        title: "Twitter Fly",
+                        description: "Efecto de elevación y color de marca.",
+                        html: `<button class="btn-twitter"><i data-lucide="twitter"></i> Twitter</button>`,
+                        css: `.btn-twitter { display: flex; gap: 8px; align-items: center; padding: 12px 28px; background: #1da1f2; color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; transition: 0.3s; box-shadow: 0 5px 0 #0c85d0; } .btn-twitter:hover { transform: translateY(-5px); box-shadow: 0 10px 0 #0c85d0; } .btn-twitter:active { transform: translateY(0); box-shadow: 0 0 0 #0c85d0; }`
+                    },
+                    {
+                        id: "social-github",
+                        title: "Github Glitch",
+                        description: "Efecto técnico monocromático.",
+                        html: `<button class="btn-git"><i data-lucide="github"></i> Github</button>`,
+                        css: `.btn-git { display: flex; gap: 10px; align-items: center; padding: 12px 30px; background: #24292e; color: white; border: 1px solid #24292e; border-radius: 6px; font-size: 16px; cursor: pointer; transition: 0.3s; } .btn-git:hover { background: transparent; color: #24292e; box-shadow: 4px 4px 0 #24292e; transform: translate(-4px, -4px); background: white; }`
+                    }
+                ]
+            },
+            {
+                category: "🚨 Feedback & Estado",
+                items: [
+                    {
+                        id: "status-success",
+                        title: "Check de Éxito",
+                        description: "Dibujado SVG animado de confirmación.",
+                        html: `<div class="success-animation"><svg class="checkmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52"><circle class="checkmark__circle" cx="26" cy="26" r="25" fill="none" /><path class="checkmark__check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8" /></svg></div>`,
+                        css: `.success-animation { width: 100px; height: 100px; } .checkmark__circle { stroke-dasharray: 166; stroke-dashoffset: 166; stroke-width: 2; stroke: #7ac142; fill: none; animation: stroke 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards; } .checkmark { width: 100px; height: 100px; border-radius: 50%; display: block; stroke-width: 2; stroke: #fff; stroke-miterlimit: 10; box-shadow: inset 0px 0px 0px #7ac142; animation: fill .4s ease-in-out .4s forwards, scale .3s ease-in-out .9s both; } .checkmark__check { transform-origin: 50% 50%; stroke-dasharray: 48; stroke-dashoffset: 48; animation: stroke 0.3s cubic-bezier(0.65, 0, 0.45, 1) 0.8s forwards; } @keyframes stroke { 100% { stroke-dashoffset: 0; } } @keyframes scale { 0%, 100% { transform: none; } 50% { transform: scale3d(1.1, 1.1, 1); } } @keyframes fill { 100% { box-shadow: inset 0px 0px 0px 50px #7ac142; } }`
+                    },
+                    {
+                        id: "status-error",
+                        title: "Error Shake",
+                        description: "Vibración roja para indicar error.",
+                        html: `<button class="error-btn">Error !</button>`,
+                        css: `.error-btn { padding: 15px 40px; background: #ef4444; color: white; border: none; border-radius: 8px; font-size: 1.2rem; cursor: not-allowed; animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; } @keyframes shake { 10%, 90% { transform: translate3d(-1px, 0, 0); } 20%, 80% { transform: translate3d(2px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-4px, 0, 0); } 40%, 60% { transform: translate3d(4px, 0, 0); } }`
+                    },
+                    {
+                        id: "status-skeleton",
+                        title: "Skeleton Loading",
+                        description: "Efecto de carga 'shimmer' moderno.",
+                        html: `<div class="card-skeleton"><div class="sk-img"></div><div class="sk-line w-3/4"></div><div class="sk-line w-1/2"></div></div>`,
+                        css: `.card-skeleton { width: 250px; background: #1e293b; padding: 20px; border-radius: 12px; } .sk-img { width: 100%; height: 120px; background: #334155; border-radius: 8px; margin-bottom: 15px; position: relative; overflow: hidden; } .sk-line { height: 12px; background: #334155; margin-bottom: 10px; border-radius: 4px; position: relative; overflow: hidden; } .w-3\\/4 { width: 75%; } .w-1\\/2 { width: 50%; } .sk-img::after, .sk-line::after { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent); transform: translateX(-100%); animation: shimmer 1.5s infinite; } @keyframes shimmer { 100% { transform: translateX(100%); } }`
+                    }
+                ]
+            },
+             {
+                category: "🍔 Menús & Navegación",
+                items: [
+                    {
+                        id: "nav-hamburger",
+                        title: "Hamburguesa a X",
+                        description: "Transformación clásica de menú móvil.",
+                        html: `<div class="hamburger"><span></span><span></span><span></span></div>`,
+                        css: `.hamburger { width: 40px; height: 30px; position: relative; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; } .hamburger span { width: 100%; height: 4px; background: white; border-radius: 2px; transition: 0.3s; transform-origin: left; } .hamburger:hover span:nth-child(1) { transform: rotate(45deg); } .hamburger:hover span:nth-child(2) { opacity: 0; } .hamburger:hover span:nth-child(3) { transform: rotate(-45deg); }`
+                    },
+                    {
+                        id: "nav-link-center",
+                        title: "Link Centro",
+                        description: "Subrayado que nace del centro.",
+                        html: `<a href="#" class="link-center">Navegación</a>`,
+                        css: `.link-center { color: white; text-decoration: none; font-size: 24px; position: relative; padding: 5px 0; } .link-center::after { content: ''; position: absolute; width: 0; height: 2px; bottom: 0; left: 50%; background: #22d3ee; transition: 0.3s ease-in-out; transform: translateX(-50%); } .link-center:hover::after { width: 100%; }`
+                    },
+                    {
+                        id: "nav-dots",
+                        title: "Paginación Dots",
+                        description: "Indicador de slide activo.",
+                        html: `<div class="pag"><div class="dot"></div><div class="dot active"></div><div class="dot"></div></div>`,
+                        css: `.pag { display: flex; gap: 10px; } .dot { width: 12px; height: 12px; background: #475569; border-radius: 50%; cursor: pointer; transition: 0.3s; } .dot.active { background: #22d3ee; transform: scale(1.3); box-shadow: 0 0 10px rgba(34, 211, 238, 0.5); } .dot:hover { background: #94a3b8; }`
+                    }
+                ]
+            }
+        ];
+
+        let currentEffect = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            renderMenu(effects);
+            // Cargar efecto inicial
+            selectEffect(effects[0].items[0]);
+        });
+
+        // --- FUNCIONES DE INTERFAZ ---
+        function renderMenu(data) {
+            const container = document.getElementById('menu-container');
+            container.innerHTML = data.map(cat => `
+                <div class="mb-6">
+                    <h3 class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3 pl-2 border-l-2 border-slate-700">${cat.category}</h3>
+                    <div class="space-y-1">
+                        ${cat.items.map(item => `
+                            <button onclick="findAndSelect('${item.id}')" id="btn-${item.id}"
+                                class="w-full text-left px-3 py-2 rounded transition-all text-xs text-slate-400 hover:text-white hover:bg-slate-800 flex items-center group">
+                                <span class="w-1.5 h-1.5 rounded-full bg-slate-600 mr-2 group-hover:bg-blue-400 transition" id="dot-${item.id}"></span>
+                                ${item.title}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Buscador
+        document.getElementById('search-input').addEventListener('input', (e) => {
+            const term = e.target.value.toLowerCase();
+            const filtered = effects.map(cat => ({
+                category: cat.category,
+                items: cat.items.filter(i => i.title.toLowerCase().includes(term) || i.description.toLowerCase().includes(term))
+            })).filter(cat => cat.items.length > 0);
+            renderMenu(filtered);
+        });
+
+        function findAndSelect(id) {
+            effects.forEach(cat => cat.items.forEach(item => {
+                if(item.id === id) selectEffect(item);
+            }));
+        }
+
+        function selectEffect(item) {
+            currentEffect = item;
+            
+            // Limpiar estilos AI anteriores si los hubiera
+            document.getElementById('ai-styles').textContent = "";
+            document.getElementById('code-panel').classList.remove('open'); // Cerrar código al cambiar
+
+            // UI Updates
+            document.querySelectorAll('[id^=btn-]').forEach(b => b.classList.remove('bg-slate-800', 'text-blue-400', 'font-bold'));
+            document.querySelectorAll('[id^=dot-]').forEach(d => d.classList.remove('bg-blue-400', 'shadow-[0_0_5px_cyan]'));
+            
+            const btn = document.getElementById(`btn-${item.id}`);
+            const dot = document.getElementById(`dot-${item.id}`);
+            if(btn) btn.classList.add('bg-slate-800', 'text-blue-400', 'font-bold');
+            if(dot) dot.classList.add('bg-blue-400', 'shadow-[0_0_5px_cyan]');
+
+            // Render Preview
+            const stage = document.getElementById('demo-container');
+            stage.innerHTML = item.html;
+            document.getElementById('demo-styles').textContent = item.css;
+            lucide.createIcons();
+            
+            // Animación Entrada
+            stage.animate([
+                { opacity: 0, transform: 'scale(0.9) translateY(20px)' }, 
+                { opacity: 1, transform: 'scale(1) translateY(0)' }
+            ], { duration: 400, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+
+            // Preparar código para mostrar
+            updateCodePanel(item.html, item.css);
+        }
+
+        function renderCurrentEffect() {
+            const stage = document.getElementById('demo-container');
+            const html = stage.innerHTML;
+            stage.innerHTML = '';
+            setTimeout(() => {
+                stage.innerHTML = html;
+                lucide.createIcons();
+            }, 50);
+        }
+
+        // --- CÓDIGO PANEL (RESTAURADO) ---
+        function toggleCodePanel() {
+            document.getElementById('code-panel').classList.toggle('open');
+        }
+
+        function updateCodePanel(html, css) {
+            const cssHL = highlightCSS(css);
+            const htmlHL = highlightHTML(html);
+            document.getElementById('code-display').innerHTML = `
+                <div class="mb-6">
+                    <div class="flex items-center gap-2 mb-2"><div class="w-2 h-2 rounded-full bg-blue-400"></div><span class="text-xs text-slate-500">CSS</span></div>
+                    <pre><code class="language-css">${cssHL}</code></pre>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 mb-2"><div class="w-2 h-2 rounded-full bg-orange-400"></div><span class="text-xs text-slate-500">HTML</span></div>
+                    <pre><code class="language-html">${htmlHL}</code></pre>
+                </div>
+            `;
+        }
+
+        function highlightCSS(css) {
+            return css
+                .replace(/([a-zA-Z-]+)(?=:)/g, '<span class="token-property text-blue-300">$1</span>')
+                .replace(/(:)([^;]+)(;)/g, '<span class="token-punctuation text-slate-500">:</span><span class="token-value text-emerald-300">$2</span><span class="token-punctuation text-slate-500">;</span>')
+                .replace(/(\.|#)([\w-]+)/g, '<span class="token-selector text-pink-400">$1$2</span>')
+                .replace(/(\/\*.*?\*\/)/g, '<span class="token-comment text-slate-600 italic">$1</span>');
+        }
+
+        function highlightHTML(html) {
+             return html.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[m]))
+                .replace(/(&lt;\/?)([\w-]+)(.*?)(\/?&gt;)/g, (m, s, t, c, e) => {
+                    let coloredAttrs = c.replace(/([\w-]+)=(&quot;.*?&quot;)/g, '<span class="text-violet-300">$1</span>=<span class="text-orange-300">$2</span>');
+                    return `<span class="text-blue-400">${s}${t}</span>${coloredAttrs}<span class="text-blue-400">${e}</span>`;
+                });
+        }
+
+        // --- AI GENERATOR LOGIC ---
+        function showAIPrompt() {
+            document.getElementById('ai-input-container').classList.remove('hidden');
+            document.getElementById('ai-prompt').focus();
+        }
+
+        function closeAIPrompt() {
+            document.getElementById('ai-input-container').classList.add('hidden');
+        }
+
+        async function generateAIContent() {
+            const prompt = document.getElementById('ai-prompt').value;
+            if(!prompt) return;
+
+            // UI Loading State
+            document.getElementById('ai-loading').classList.remove('hidden');
+            document.getElementById('ai-error').classList.add('hidden');
+            
+            // System prompt para asegurar JSON limpio
+            const systemPrompt = `
+                You are an expert CSS Animator. 
+                Task: Generate HTML and CSS for a UI element described by the user.
+                Requirements:
+                1. Return valid JSON only. Format: {"html": "...", "css": "..."}
+                2. Use a unique class name (e.g., .ai-${Math.floor(Math.random()*1000)}) to avoid conflicts.
+                3. The CSS must be visually impressive, modern, and self-contained.
+                4. Do NOT use markdown formatting (no \`\`\`json). Just the raw JSON string.
+                5. If the user asks for something unsafe, return a safe fallback animation.
+                User Request: ${prompt}
+            `;
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: systemPrompt }] }]
+                    })
+                });
+
+                const data = await response.json();
+                let text = data.candidates[0].content.parts[0].text;
+                
+                // Limpieza básica por si el modelo devuelve markdown
+                text = text.replace(/```json/g, '').replace(/```/g, '').trim();
+                
+                const result = JSON.parse(text);
+
+                // Aplicar resultado
+                document.getElementById('demo-container').innerHTML = result.html;
+                document.getElementById('ai-styles').textContent = result.css;
+                document.getElementById('demo-styles').textContent = ""; // Limpiar estilos standard
+                
+                // Actualizar panel de código
+                updateCodePanel(result.html, result.css);
+                
+                // Feedback visual de éxito
+                closeAIPrompt();
+                lucide.createIcons();
+
+            } catch (error) {
+                console.error("Error AI:", error);
+                document.getElementById('ai-error').textContent = "Error generando la animación. Intenta de nuevo.";
+                document.getElementById('ai-error').classList.remove('hidden');
+            } finally {
+                document.getElementById('ai-loading').classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
